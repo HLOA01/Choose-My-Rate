@@ -70,7 +70,7 @@ function withBorrowerQuote(option, closingCostStatus = "complete") {
 }
 
 function quoteBodyFor(payload, mode) {
-  if (mode === "empty") {
+  if (mode === "empty" || (mode === "empty-fha" && payload.loanTypePreference === "fha")) {
     return { status: "qa-local", options: [], message: "No mocked options" };
   }
   if (mode === "empty-with-callback") {
@@ -119,7 +119,8 @@ async function installNetworkBoundary(page, options = {}) {
     const url = new URL(route.request().url());
 
     if (url.hostname === "127.0.0.1" && url.pathname === "/__qa-pricing/pricing/quote") {
-      if (mode === "error") {
+      const payload = route.request().method() === "POST" ? route.request().postDataJSON() : {};
+      if (mode === "error" || (mode === "error-fha" && payload.loanTypePreference === "fha")) {
         await route.fulfill({
           status: 503,
           contentType: "application/json",
@@ -128,7 +129,6 @@ async function installNetworkBoundary(page, options = {}) {
         return;
       }
 
-      const payload = route.request().method() === "POST" ? route.request().postDataJSON() : {};
       capturedPayloads.push(payload);
       await route.fulfill({
         status: 200,
@@ -547,10 +547,31 @@ test("application CTA and optional comparison stay below selected rate informati
     disclosureVersionAccepted: "closing-cost-prelim-v1",
   });
   await page.getByTestId("comparison-trigger").click();
-  await expect(page.getByTestId("comparison-result")).toContainText("FHA");
-  await expect(page.getByTestId("comparison-result")).toContainText("Conventional");
+  await expect(page.getByTestId("comparison-fha")).toContainText("6.125%");
+  await expect(page.getByTestId("comparison-conventional")).toContainText("$2,731/mo principal and interest");
   expect(capturedPayloads.map((payload) => payload.loanTypePreference)).toEqual(["conventional", "fha", "conventional"]);
 });
+
+for (const [mode, message] of [
+  ["empty-fha", "No live rate returned for this scenario."],
+  ["error-fha", "We couldn’t check rates for this program. Try again."],
+]) {
+  test(`comparison keeps the valid conventional quote when FHA is unavailable (${mode})`, async ({ page }) => {
+    await openApp(page, { mode });
+    await submitPurchase(page);
+    await page.getByTestId("comparison-trigger").click();
+
+    const fha = page.getByTestId("comparison-fha");
+    await expect(fha).toContainText(message);
+    await expect(fha).not.toContainText(/%|\/mo/);
+    await expect(page.getByTestId("comparison-conventional")).toContainText("6.500%");
+
+    await page.getByRole("button", { name: "Edit details" }).click();
+    await page.getByTestId("submit-scenario").click();
+    await expect(page.getByTestId("results-screen")).toBeVisible();
+    await expect(page.getByTestId("comparison-result")).toHaveCount(0);
+  });
+}
 
 test("microphone dictation shows waveform and finish/cancel never submits audio", async ({ page }) => {
   const { capturedPayloads } = await openApp(page, { mockSpeech: true });
@@ -822,6 +843,7 @@ test("cash-out refinance captures requested cash out and maps payload", async ({
   await fillCashOutRefinance(page);
   await page.getByTestId("submit-scenario").click();
   await expect(page.getByTestId("results-screen")).toBeVisible();
+  await expect(page.getByTestId("comparison-trigger")).toHaveCount(0);
 
   expect(capturedPayloads).toHaveLength(1);
   expect(capturedPayloads[0]).toMatchObject({

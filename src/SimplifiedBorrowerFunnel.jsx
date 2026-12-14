@@ -335,6 +335,30 @@ function pickParOption(options) {
   })[0] || null;
 }
 
+function ProgramComparisonCard({ label, quoteResult }) {
+  const options = quoteResult.status === "fulfilled" ? quoteResult.value?.options : null;
+  const usableOptions = Array.isArray(options) ? options.filter((item) => {
+    const rate = Number(item?.rate);
+    return Number.isFinite(rate) && rate > 0;
+  }) : [];
+  const option = pickParOption(usableOptions);
+  const payment = option ? formatCurrency(option.paymentPI) : null;
+
+  return (
+    <div data-testid={`comparison-${label.toLowerCase()}`}>
+      <span>{label}</span>
+      {option ? (
+        <>
+          <strong>{formatPercent(option.rate)}</strong>
+          <small>{payment === "-" ? "Principal and interest unavailable" : `${payment}/mo principal and interest`}</small>
+        </>
+      ) : (
+        <p>{quoteResult.status === "rejected" ? "We couldn’t check rates for this program. Try again." : "No live rate returned for this scenario."}</p>
+      )}
+    </div>
+  );
+}
+
 function formatRefinanceGoal(value) {
   const labels = {
     lower_payment: "Lower payment",
@@ -467,6 +491,7 @@ export default function SimplifiedBorrowerFunnel() {
   const [pendingFocus, setPendingFocus] = useState("");
   const touchStartRef = useRef(null);
   const abortRef = useRef(null);
+  const comparisonAbortRef = useRef(null);
   const hloa = useHloaSession();
   const lastPricedSignatureRef = useRef("");
   const lastRateEmitRef = useRef({ index: -1, at: 0 });
@@ -567,9 +592,14 @@ export default function SimplifiedBorrowerFunnel() {
     ]);
   };
 
+  const resetComparison = () => {
+    comparisonAbortRef.current?.abort();
+    setComparison(null);
+  };
+
   const resetPricingView = () => {
     setQuote(null);
-    setComparison(null);
+    resetComparison();
     setPricingState("idle");
     setPricingMessage("");
     setHandoffMessage("");
@@ -722,7 +752,7 @@ export default function SimplifiedBorrowerFunnel() {
   };
 
   const compareFhaConventional = async () => {
-    const errors = getValidationErrors({ ...scenario, borrowerPath: "purchase" });
+    const errors = getValidationErrors(scenario);
     if (errors.length) {
       setComparison({ status: "validation", message: errors[0] });
       return;
@@ -732,20 +762,15 @@ export default function SimplifiedBorrowerFunnel() {
       return;
     }
 
+    comparisonAbortRef.current?.abort();
+    const controller = new AbortController();
+    comparisonAbortRef.current = controller;
     setComparison({ status: "loading", message: "Comparing live options..." });
-    try {
-      const [fhaQuote, conventionalQuote] = await Promise.all([
-        quotePricing(buildPricingPayload({ ...scenario, borrowerPath: "purchase" }, "fha")),
-        quotePricing(buildPricingPayload({ ...scenario, borrowerPath: "purchase" }, "conventional")),
-      ]);
-      setComparison({
-        status: "ready",
-        fha: pickParOption(fhaQuote?.options || []),
-        conventional: pickParOption(conventionalQuote?.options || []),
-      });
-    } catch {
-      setComparison({ status: "error", message: "The comparison is unavailable right now. No rates are estimated or filled in." });
-    }
+    const [fha, conventional] = await Promise.allSettled([
+      quotePricing(buildPricingPayload(scenario, "fha"), { signal: controller.signal }),
+      quotePricing(buildPricingPayload(scenario, "conventional"), { signal: controller.signal }),
+    ]);
+    if (!controller.signal.aborted) setComparison({ status: "ready", fha, conventional });
   };
 
   const handleApplication = () => {
@@ -1279,7 +1304,7 @@ export default function SimplifiedBorrowerFunnel() {
         <section className="simple-results" data-testid="results-screen">
           <div className="simple-results-summary">
             <span data-testid="compact-scenario-summary">{getScenarioSummary(scenario)}</span>
-            <button type="button" onClick={() => setPricingState("idle")}>Edit details</button>
+            <button type="button" onClick={resetPricingView}>Edit details</button>
           </div>
           <section
             className="simple-rate-dial"
@@ -1367,19 +1392,23 @@ export default function SimplifiedBorrowerFunnel() {
           <p className="simple-rate-note">Lower rates may cost more upfront. Higher rates may provide lender credit.</p>
           <button type="button" className="simple-primary-button application" data-testid="application-cta" onClick={handleApplication}>Continue to Application</button>
           {handoffMessage ? <div className="simple-safe-message" data-testid="handoff-message">{handoffMessage}</div> : null}
-          <div className="simple-compare-area">
-            <button type="button" className="simple-link-button" data-testid="comparison-trigger" onClick={compareFhaConventional}>Compare FHA and Conventional</button>
-            {comparison ? (
-              <div className={`simple-comparison-result ${comparison.status}`} data-testid="comparison-result">
-                {comparison.status === "ready" ? (
-                  <>
-                    <div><span>FHA</span><strong>{formatPercent(comparison.fha?.rate)}</strong><small>{formatCurrency(comparison.fha?.paymentPI)}/mo P&amp;I</small></div>
-                    <div><span>Conventional</span><strong>{formatPercent(comparison.conventional?.rate)}</strong><small>{formatCurrency(comparison.conventional?.paymentPI)}/mo P&amp;I</small></div>
-                  </>
-                ) : comparison.message}
+          {scenario.borrowerPath === "purchase" ? (
+            <div className="simple-compare-area">
+              <button type="button" className="simple-link-button" data-testid="comparison-trigger" onClick={compareFhaConventional}>Compare FHA and Conventional</button>
+              <div aria-live="polite">
+                {comparison ? (
+                  <div className={`simple-comparison-result ${comparison.status}`} data-testid="comparison-result">
+                    {comparison.status === "ready" ? (
+                      <>
+                        <ProgramComparisonCard label="FHA" quoteResult={comparison.fha} />
+                        <ProgramComparisonCard label="Conventional" quoteResult={comparison.conventional} />
+                      </>
+                    ) : comparison.message}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </section>
       )}
       <details className="simple-disclosure" data-testid="disclosure">

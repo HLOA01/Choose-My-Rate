@@ -1949,6 +1949,7 @@ button.pricing-table-row {
 .simple-cmr-page.revised .simple-disclosure p,
 .simple-cmr-page.revised .simple-submit-summary span,
 .simple-cmr-page.revised .simple-results-summary span,
+.simple-cmr-page.revised .simple-credit-assumption,
 .simple-cmr-page.revised .simple-tradeoff span,
 .simple-cmr-page.revised .simple-dial-center span,
 .simple-cmr-page.revised .simple-dial-neighbor span,
@@ -2452,6 +2453,13 @@ button.pricing-table-row {
 .simple-results-summary span {
   font-size: 17px;
   line-height: 1.35;
+}
+
+.simple-credit-assumption {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.4;
 }
 
 .simple-results-summary button,

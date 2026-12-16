@@ -455,6 +455,20 @@ test("purchase submission preserves the live pricing request contract", async ({
   expect(blockedHosts).toEqual([]);
 });
 
+test("results show the credit assumption sent with each estimate", async ({ page }) => {
+  const { capturedPayloads } = await openApp(page);
+  await submitPurchase(page);
+  await expect(page.getByTestId("quote-credit-assumption")).toHaveText("This estimate assumes a credit score of 750.");
+
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByTestId("credit-score").fill("697");
+  await expect(page.getByTestId("quote-credit-assumption")).toHaveCount(0);
+  await page.getByTestId("submit-scenario").click();
+
+  await expect(page.getByTestId("quote-credit-assumption")).toHaveText("This estimate assumes a credit score of 697.");
+  expect(capturedPayloads.map(({ creditScore }) => creditScore)).toEqual([750, 697]);
+});
+
 test("rate dial changes only among real options and updates tradeoff values", async ({ page }) => {
   await openApp(page);
   await submitPurchase(page);

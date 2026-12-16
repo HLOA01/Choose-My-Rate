@@ -699,8 +699,8 @@ export default function SimplifiedBorrowerFunnel() {
     try {
       const response = await quotePricing(pricingPayload, { signal: controller.signal });
       const responseOptions = Array.isArray(response?.options) ? response.options : [];
-      setQuote(response);
       if (!responseOptions.length) {
+        setQuote(response);
         setPricingState("empty");
         setPricingMessage(response?.message || "No live rate options are available for this scenario.");
         setSelectedOptionId("");
@@ -708,6 +708,7 @@ export default function SimplifiedBorrowerFunnel() {
         return;
       }
       const parOption = pickParOption(responseOptions);
+      setQuote({ ...response, requestedCreditScore: pricingPayload.creditScore });
       setSelectedOptionId(optionKey(parOption));
       setPricingState("ready");
       setPricingMessage("Your live rate options are ready.");
@@ -1278,7 +1279,14 @@ export default function SimplifiedBorrowerFunnel() {
       ) : (
         <section className="simple-results" data-testid="results-screen">
           <div className="simple-results-summary">
-            <span data-testid="compact-scenario-summary">{getScenarioSummary(scenario)}</span>
+            <div>
+              <span data-testid="compact-scenario-summary">{getScenarioSummary(scenario)}</span>
+              {quote?.requestedCreditScore != null ? (
+                <small className="simple-credit-assumption" data-testid="quote-credit-assumption">
+                  This estimate assumes a credit score of {quote.requestedCreditScore}.
+                </small>
+              ) : null}
+            </div>
             <button type="button" onClick={() => setPricingState("idle")}>Edit details</button>
           </div>
           <section

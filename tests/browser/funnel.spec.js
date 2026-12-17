@@ -387,7 +387,12 @@ async function fillCashOutRefinance(page) {
   await page.getByRole("button", { name: "Refinance" }).click();
   await page.getByTestId("property-value").fill("650000");
   await page.getByTestId("current-balance").fill("400000");
+  const cashOutNote = page.getByTestId("cash-out-note");
+  await expect(cashOutNote).toHaveCount(0);
   await page.getByTestId("refinance-goal").selectOption("cash_out");
+  await expect(cashOutNote).toBeVisible();
+  await expect(cashOutNote).toContainText("replaces your current mortgage");
+  await expect(cashOutNote).toContainText("adds a separate payment");
   await page.getByTestId("current-rate").fill("7.125");
   await page.getByTestId("cash-out-amount").fill("50000");
   await page.getByTestId("zip-code").fill("92660");

@@ -1079,6 +1079,11 @@ export default function SimplifiedBorrowerFunnel() {
           <option value="multi_unit">2-4 unit</option>
         </select>
       </Field>
+      {scenario.refinanceGoal === "cash_out" ? (
+        <p className="simple-cash-out-note" data-testid="cash-out-note">
+          A cash-out refinance replaces your current mortgage. A second-lien home equity loan or line of credit (HELOC) lets you keep it and adds a separate payment.
+        </p>
+      ) : null}
     </>
   );
 

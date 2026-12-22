@@ -1028,6 +1028,7 @@ export default function SimplifiedBorrowerFunnel() {
         <div className="simple-down-payment-control">
           <input
             data-testid="down-payment"
+            aria-describedby="down-payment-assistance-note"
             value={scenario.downPaymentInputMode === "percent" ? scenario.downPaymentPercent : scenario.downPaymentAmount}
             onChange={(event) => updateScenario(scenario.downPaymentInputMode === "percent" ? "downPaymentPercent" : "downPaymentAmount", event.target.value)}
           />
@@ -1052,6 +1053,9 @@ export default function SimplifiedBorrowerFunnel() {
           <option value="multi_unit">2-4 unit</option>
         </select>
       </Field>
+      <p className="simple-down-payment-note" id="down-payment-assistance-note">
+        Using down payment assistance? Ask what it covers and whether you’ll need to repay it. You may still owe closing costs.
+      </p>
     </>
   ) : (
     <>

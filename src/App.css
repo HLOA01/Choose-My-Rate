@@ -2348,6 +2348,14 @@ button.pricing-table-row {
   background: rgba(15, 23, 42, 0.88);
 }
 
+.simple-down-payment-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #d1d5db;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .simple-down-payment-control {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 76px;

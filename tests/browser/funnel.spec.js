@@ -385,6 +385,7 @@ async function submitPurchaseWithoutResults(page) {
 
 async function fillCashOutRefinance(page) {
   await page.getByRole("button", { name: "Refinance" }).click();
+  await expect(page.getByText(/Using down payment assistance/)).toHaveCount(0);
   await page.getByTestId("property-value").fill("650000");
   await page.getByTestId("current-balance").fill("400000");
   await page.getByTestId("refinance-goal").selectOption("cash_out");
@@ -428,6 +429,10 @@ test("purchase path progresses through property questions and borrower basics", 
   await expect(page.getByTestId("progress-indicator")).toHaveText("2 of 3");
   await expect(page.getByTestId("purchase-property-step")).toBeVisible();
   await expect(page.getByTestId("home-price")).toBeVisible();
+  await expect(page.getByText(/Using down payment assistance/)).toBeVisible();
+  await expect(page.getByTestId("down-payment")).toHaveAccessibleDescription(
+    /whether you’ll need to repay it.*still owe closing costs/,
+  );
 
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("progress-indicator")).toHaveText("3 of 3");
